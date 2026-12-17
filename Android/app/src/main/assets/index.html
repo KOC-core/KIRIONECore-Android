@@ -1,0 +1,75 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--bg:#060818;--card:#111a45;--line:#2b4592;--soft:#aab6dc;--a:#3d86ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(120% 50% at 80% 105%,color-mix(in srgb,var(--a) 40%,var(--bg)),var(--bg) 60%) fixed,var(--bg);color:#f1f4ff;font:16px/1.4 system-ui,sans-serif;padding:12px 12px 84px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 14px}
+h1{margin:6px 0 12px;font-size:26px}h2{margin:20px 0 10px;font-size:19px}
+.go{background:var(--a);border-color:transparent;font-weight:700;border-radius:30px;padding:12px 26px}
+.hero{position:relative;border:1px solid var(--line);border-radius:22px;overflow:hidden;height:300px;background:var(--card) center/cover}
+.hero:before{content:"";position:absolute;inset:0;background:inherit;filter:blur(22px) brightness(.55);transform:scale(1.2)}
+.hero img{position:absolute;right:14px;top:14px;height:218px;border-radius:12px;box-shadow:0 8px 24px #000a}
+.hero .t{position:absolute;left:14px;right:14px;bottom:14px}.hero h1{margin:0 0 8px;font-size:23px;max-width:55%}
+.row{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}.row .g{flex:0 0 108px}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:10px 0}.chips button{flex:none;padding:8px 14px}.on{background:var(--a);border-color:transparent}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.g{font-size:13px;min-width:0}.g div{aspect-ratio:2/3;background:var(--card) center/cover;border-radius:12px;margin-bottom:4px}.g span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.star:after{content:"★";position:absolute}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0d1340;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+nav button{flex:1;border:0;background:none;padding:12px 4px;border-radius:12px;font-weight:700;color:var(--soft)}nav .on{background:var(--a);color:#fff}
+.sw{display:flex;flex-wrap:wrap;gap:10px}.sw button{width:74px;padding:10px 0;font-size:13px}.sw i{display:block;width:26px;height:26px;border-radius:50%;margin:0 auto 4px}
+#card{position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;padding:14px 16px 90px}
+#card .big{width:62%;max-width:260px;border-radius:16px;display:block;margin:10px auto 14px;box-shadow:0 10px 30px #000a}
+#msg{position:fixed;left:12px;right:12px;bottom:78px;z-index:12;background:var(--card);border:1px solid var(--a);border-radius:14px;padding:12px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}.a{margin:10px 0;opacity:.6}.a.ok{opacity:1}.a.ok b:before{content:'✓ ';color:var(--a)}
+.note{color:var(--soft);font-size:14px}[hidden]{display:none!important}
+</style></head><body>
+<section id="home"><h1>KIRIONECORE</h1><div class="hero" id="hero"></div><h2>Мои игры</h2><div class="chips" id="hc"></div><div class="row" id="row"></div></section>
+<section id="lib" hidden><h1>Библиотека</h1><input id="q" type="search" placeholder="Поиск игр…" style="width:100%"><div class="chips" id="lc"></div><div id="grid"></div></section>
+<section id="set" hidden><h1>Настройки</h1>
+<h2>Цветовая схема</h2><div class="sw" id="sw"></div>
+<h2>Режим 18+</h2><button id="ad" style="width:100%;text-align:left">Выключен</button>
+<h2>Аккаунты Steam</h2><p class="note" id="accs"></p><h2>Синхронизация</h2><p class="note" id="when"></p>
+<form id="sync"><p class="note">На компьютере нажмите F9 в KIRIONECORE и введите IPv4-адрес и код. Телефон и ПК должны быть в одной сети Wi-Fi. Разрешите KIRIONECORE входящие подключения в брандмауэре Windows (TCP-порт 8777). Дома игры можно запускать на ПК, вне дома библиотека работает без него.</p>
+<input id="addr" placeholder="Адрес, например 192.168.1.10" inputmode="decimal" style="width:100%;margin-bottom:8px"><input id="pin" placeholder="Код из 6 цифр" inputmode="numeric" style="width:100%;margin-bottom:10px"><button class="go">Обновить библиотеку</button></form></section>
+<div id="card" hidden></div><div id="msg" hidden></div>
+<nav><button data-v="home" class="on">Главная</button><button data-v="lib">Библиотека</button><button data-v="set">Настройки</button></nav>
+<script>
+const $=s=>document.querySelector(s),all=s=>document.querySelectorAll(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const keep=(k,v)=>{try{v===undefined?0:localStorage.setItem(k,v);return localStorage.getItem(k)}catch(e){return null}};
+let games=[],accs=[],tm,gh='Все',gl='Все',adult=keep('ad')==='1',hi=0;
+const cov=g=>Pc.coverDir()+g.id+'.jpg';
+const COL=[['Неон','#3d86ff'],['Изумруд','#1fae6c'],['Закат','#e8702a'],['Сакура','#d9508c'],['Фиолет','#8b5cf6'],['Монохром','#6f7890']];
+function scheme(c){document.documentElement.style.setProperty('--a',c);keep('col',c)}
+$('#sw').innerHTML=COL.map(([n,c])=>`<button data-c="${c}"><i style="background:${c}"></i>${n}</button>`).join('');
+$('#sw').onclick=e=>{const b=e.target.closest('[data-c]');if(b)scheme(b.dataset.c)};
+scheme(keep('col')||COL[0][1]);
+const T=()=>adult?{home:'Хата',lib:'Закрома',set:'Покрутить',play:'Играть, бл*дь'}:{home:'Главная',lib:'Библиотека',set:'Настройки',play:'Играть на компьютере'};
+function labels(){const t=T();all('nav button').forEach(b=>b.textContent=t[b.dataset.v]);$('#ad').textContent=adult?'Включён: слова со звёздочками':'Выключен'}
+$('#ad').onclick=()=>{adult=!adult;keep('ad',adult?'1':'0');labels()};
+function show(v){all('section').forEach(s=>s.hidden=s.id!==v);all('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));scrollTo(0,0)}
+all('nav button').forEach(b=>b.onclick=()=>{$('#card').hidden=true;show(b.dataset.v)});
+const tile=g=>`<div class="g" data-id="${esc(g.id)}"><div style="background-image:url('${cov(g)}')"></div><span>${esc(g.name)}</span></div>`;
+const chips=(box,cur,pick)=>{const gs=['Все','Избранное','Установленные',...new Set(games.map(g=>g.owner).filter(Boolean)),...new Set(games.flatMap(g=>g.genres))];box.innerHTML=gs.map(x=>`<button class="${x===cur?'on':''}">${esc(x)}</button>`).join('');box.onclick=e=>{if(e.target.tagName==='BUTTON')pick(e.target.textContent)}};
+const filt=(l,f)=>l.filter(g=>f==='Все'||(f==='Избранное'?g.favorite:f==='Установленные'?g.installed:g.owner===f||g.genres.includes(f)));
+function drawHome(){
+ const feat=[...games].sort((a,b)=>b.favorite-a.favorite||b.seconds-a.seconds).slice(0,6);
+ const g=feat[hi%Math.max(feat.length,1)];
+ $('#hero').style.backgroundImage=g?`url('${cov(g)}')`:'';
+ $('#hero').innerHTML=g?`<img src="${cov(g)}" alt=""><div class="t"><h1>${esc(g.name)}</h1><button class="go" data-id="${esc(g.id)}">Подробнее</button></div>`:'<div class="t"><h1>Пока пусто</h1><p>Откройте «Настройки» и подключитесь к компьютеру.</p></div>';
+ chips($('#hc'),gh,x=>{gh=x;drawHome()});$('#row').innerHTML=filt(games,gh).map(tile).join('');
+}
+function drawLib(){const q=$('#q').value.toLowerCase();chips($('#lc'),gl,x=>{gl=x;drawLib()});
+ const l=filt(games,gl).filter(g=>g.name.toLowerCase().includes(q));$('#grid').innerHTML=l.map(tile).join('')||'<p class="note">Ничего не нашлось.</p>'}
+function load(){const d=JSON.parse(Pc.load());games=d.games||[];accs=d.accounts||[];$('#when').textContent=games.length?`В телефоне сохранено игр: ${games.length}. Обновлено: ${keep('when')||'—'}. Смотреть можно без компьютера.`:'Библиотека ещё не загружена.';$('#accs').innerHTML=accs.length?accs.map(a=>esc(a.name)+': игр '+games.filter(g=>g.owner===a.name).length).join('<br>')+'<br>Переключение аккаунта выполняется на компьютере при запуске игры.':'Нет данных.';drawHome();drawLib();labels();if(!games.length)show('set')}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-id]');if(!el)return;const g=games.find(x=>x.id===el.dataset.id);if(!g)return;const h=Math.floor(g.seconds/3600);
+ $('#card').innerHTML=`<button id="back">← Назад</button><img class="big" src="${cov(g)}" alt="" onerror="this.remove()"><h1>${esc(g.name)}</h1><p class="note">${esc([g.source,...g.genres].join(' · '))}${h?' · '+h+' ч в игре':''}${g.installed?'':' · не установлена'}</p><div class="acts"><button class="go" id="play">${T().play}</button><button id="fav">${g.favorite?'★ В избранном':'☆ В избранное'}</button></div>${ach(g)}<p style="white-space:pre-line">${esc(g.desc)}</p>`;
+ $('#card').hidden=false;$('#card').scrollTop=0;$('#back').onclick=()=>$('#card').hidden=true;$('#play').onclick=()=>Pc.play(g.id);$('#fav').onclick=()=>{g.favorite=!g.favorite;Pc.fav(g.id,g.favorite);Pc.save(JSON.stringify({accounts:accs,games}));$('#fav').textContent=g.favorite?'★ В избранном':'☆ В избранное';drawHome();drawLib();onPc(navigator.onLine===false?'':'Отметка сохранится на компьютере при следующей синхронизации.',false)}});
+const ach=g=>{if(!g.ach)return '';const l=[...g.ach.items].sort((a,b)=>b.ok-a.ok||b.t-a.t);return `<h2>Достижения: ${g.ach.done} из ${g.ach.total}</h2>`+l.map(a=>`<p class="a ${a.ok?'ok':''}"><b>${esc(a.n)}</b><br><span class="note">${esc(a.d)}${a.ok&&a.t?' · '+new Date(a.t*1000).toLocaleDateString('ru-RU'):''}${a.p?' · у '+a.p.toFixed(1)+'% игроков':''}</span></p>`).join('')};
+$('#q').oninput=drawLib;
+$('#sync').onsubmit=e=>{e.preventDefault();Pc.sync($('#addr').value.trim(),$('#pin').value.trim())};
+function onPc(t,done){const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(tm);tm=setTimeout(()=>m.hidden=true,6000);if(done){keep('when',new Date().toLocaleString('ru-RU'));load();show('home')}}
+setInterval(()=>{if(!$('#home').hidden&&games.length>1){hi++;drawHome()}},7000);
+$('#addr').value=Pc.address();load();
+</script></body></html>
